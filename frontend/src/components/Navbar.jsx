@@ -1,24 +1,11 @@
-import React, { useContext } from 'react';
+import { useContext } from 'react';
 import { AppBar, Toolbar, Typography, Button, Avatar, Box, Container, Tooltip, IconButton } from '@mui/material';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/session';
 import { SpaceDashboard as SpaceDashboardIcon, Logout as LogoutIcon, Login as LoginIcon, PersonAdd as PersonAddIcon, LightMode as LightModeIcon, DarkMode as DarkModeIcon } from '@mui/icons-material';
-import { ColorModeContext } from '../App';
+import { ColorModeContext } from '../context/colorMode';
 
-// Dynamic color generator for avatar matching modern style
-const getAvatarColor = (name) => {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  let color = '#';
-  for (let i = 0; i < 3; i++) {
-    const value = (hash >> (i * 8)) & 0xff;
-    color += `00${value.toString(16)}`.slice(-2);
-  }
-  return color;
-};
-
+import { getAvatarColor } from './avatar';
 const Navbar = () => {
   const { user, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -37,23 +24,23 @@ const Navbar = () => {
       <Container maxWidth="md">
         <Toolbar disableGutters sx={{ justifyContent: 'space-between', minHeight: { xs: 56, sm: 64 } }}>
           {/* Logo Section */}
-          <Box display="flex" alignItems="center" component={Link} to={isAuthenticated ? '/' : '/login'} sx={{ textDecoration: 'none', color: 'primary.main', gap: 1 }}>
+          <Box display="flex" alignItems="center" component={Link} to="/" sx={{ textDecoration: 'none', color: 'primary.main', gap: 1 }}>
             <SpaceDashboardIcon sx={{ fontSize: 28 }} />
-            <Typography variant="h6" component="div" sx={{ color: 'text.primary', fontWeight: 800 }}>
+            <Typography variant="h6" component="div" sx={{ color: 'text.primary', fontWeight: 800, fontSize: { xs: 16, sm: 20 } }}>
               MiniSocial
             </Typography>
           </Box>
 
           {/* Controls Section */}
-          <Box display="flex" alignItems="center" gap={1.5}>
+          <Box display="flex" alignItems="center" gap={{ xs: 0, sm: 1.5 }}>
             <Tooltip title={mode === 'dark' ? "Switch to Light Mode" : "Switch to Dark Mode"}>
-              <IconButton 
-                onClick={toggleColorMode} 
-                color="inherit" 
+              <IconButton
+                onClick={toggleColorMode}
+                color="inherit"
                 size="small"
-                sx={{ 
-                  transition: 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)', 
-                  '&:hover': { transform: 'rotate(25deg)' } 
+                sx={{
+                  transition: 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+                  '&:hover': { transform: 'rotate(25deg)' }
                 }}
               >
                 {mode === 'dark' ? <LightModeIcon sx={{ color: '#fbbf24' }} /> : <DarkModeIcon />}
@@ -125,4 +112,3 @@ const Navbar = () => {
 };
 
 export default Navbar;
-export { getAvatarColor };

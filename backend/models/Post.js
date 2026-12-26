@@ -19,6 +19,7 @@ const postSchema = new mongoose.Schema(
       type: String, // Store image URL path (e.g. /uploads/filename.png or external URL)
       trim: true,
     },
+    imageData: { type: Buffer, select: false },
     likes: [
       {
         userId: {

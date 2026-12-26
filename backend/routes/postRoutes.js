@@ -1,62 +1,17 @@
-const express = require('express');
-const router = express.Router();
+const router = require('express').Router();
 const multer = require('multer');
-const path = require('path');
 const { protect } = require('../middleware/authMiddleware');
-const {
-  createPost,
-  getPosts,
-  likePost,
-  commentPost,
-} = require('../controllers/postController');
+const posts = require('../controllers/postController');
+const upload = multer({ limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 1, fieldSize: 16000 } });
 
-// Multer Disk Storage Configuration
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, path.join(__dirname, '../uploads/'));
-  },
-  filename: function (req, file, cb) {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
-  },
-});
-
-// Validate image file types
-const fileFilter = (req, file, cb) => {
-  const allowedTypes = /jpeg|jpg|png|gif|webp/;
-  const mimeTest = allowedTypes.test(file.mimetype);
-  const extTest = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-
-  if (mimeTest && extTest) {
-    return cb(null, true);
-  }
-  cb(new Error('Only image files (jpeg, jpg, png, gif, webp) are allowed!'));
-};
-
-const upload = multer({
-  storage: storage,
-  fileFilter: fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB Limit
-});
-
-// Routes
-router.post(
-  '/',
-  protect,
-  (req, res, next) => {
-    // Custom error handling for multer upload issues
-    upload.single('image')(req, res, function (err) {
-      if (err) {
-        return res.status(400).json({ message: err.message });
-      }
-      next();
-    });
-  },
-  createPost
-);
-
-router.get('/', getPosts);
-router.post('/:id/like', protect, likePost);
-router.post('/:id/comment', protect, commentPost);
-
+router.post('/', protect, (req, res, next) => {
+  upload.single('image')(req, res, err => {
+    if (err) return res.status(400).json({ message: 'Upload one image up to 5 MB and optional text' });
+    next();
+  });
+}, posts.createPost);
+router.get('/', posts.getPosts);
+router.get('/:id/image', posts.image);
+router.post('/:id/like', protect, posts.likePost);
+router.post('/:id/comment', protect, posts.commentPost);
 module.exports = router;

@@ -1,139 +1,70 @@
 const Post = require('../models/Post');
+const sharp = require('sharp');
 
-// @desc    Create a new post
-// @route   POST /api/posts
-// @access  Private
-const createPost = async (req, res) => {
-  try {
-    const { text } = req.body;
-    let imageUrl = '';
+const author = req => ({ userId: req.user.id, username: req.user.username });
+const route = handler => (req, res, next) => handler(req, res).catch(next);
 
-    // Check if an image file was uploaded
-    if (req.file) {
-      // Store relative path. The frontend will combine this with backend URL.
-      imageUrl = `/uploads/${req.file.filename}`;
-    }
-
-    if (!text && !imageUrl) {
-      return res.status(400).json({ message: 'Post must contain at least text or an image' });
-    }
-
-    const newPost = await Post.create({
-      userId: req.user.id,
-      username: req.user.username,
-      text: text || '',
-      image: imageUrl,
-      likes: [],
-      comments: [],
-    });
-
-    res.status(201).json(newPost);
-  } catch (error) {
-    console.error('Create post error:', error);
-    res.status(500).json({ message: 'Server error while creating post', error: error.message });
+exports.createPost = route(async (req, res) => {
+  const { text = '' } = req.body || {};
+  if (typeof text !== 'string' || text.length > 4000 || (!text.trim() && !req.file)) {
+    return res.status(400).json({ message: 'Add text (up to 4000 characters) or an image' });
   }
-};
-
-// @desc    Get all posts with pagination
-// @route   GET /api/posts
-// @access  Public
-const getPosts = async (req, res) => {
-  try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-
-    const totalPosts = await Post.countDocuments();
-    const posts = await Post.find()
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
-
-    res.json({
-      posts,
-      currentPage: page,
-      totalPages: Math.ceil(totalPosts / limit),
-      totalPosts,
-      hasMore: page * limit < totalPosts,
-    });
-  } catch (error) {
-    console.error('Get posts error:', error);
-    res.status(500).json({ message: 'Server error while fetching posts', error: error.message });
+  const post = new Post({ ...author(req), text });
+  if (req.file) {
+    try {
+      const input = sharp(req.file.buffer, { limitInputPixels: 25000000 });
+      const { format } = await input.metadata();
+      if (!['jpeg', 'png', 'gif', 'webp'].includes(format)) throw Error();
+      post.imageData = await input.rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp().toBuffer();
+      post.image = '/api/posts/' + post.id + '/image';
+    } catch {
+      return res.status(400).json({ message: 'Select a valid JPEG, PNG, GIF or WebP up to 25 megapixels' });
+    }
   }
-};
+  await post.save();
+  res.status(201).json(await Post.findById(post.id));
+});
 
-// @desc    Like / unlike a post (toggle behavior)
-// @route   POST /api/posts/:id/like
-// @access  Private
-const likePost = async (req, res) => {
-  try {
-    const post = await Post.findById(req.params.id);
+exports.image = route(async (req, res) => {
+  const post = await Post.findById(req.params.id).select('imageData');
+  if (!post?.imageData) return res.sendStatus(404);
+  res.type('webp').set('Cache-Control', 'public, max-age=86400').send(post.imageData);
+});
 
-    if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
-    }
-
-    // Check if user already liked the post
-    const alreadyLikedIndex = post.likes.findIndex(
-      (like) => like.userId.toString() === req.user.id
-    );
-
-    if (alreadyLikedIndex > -1) {
-      // User has already liked the post, so unlike it
-      post.likes.splice(alreadyLikedIndex, 1);
-    } else {
-      // User has not liked, so add like
-      post.likes.push({
-        userId: req.user.id,
-        username: req.user.username,
-      });
-    }
-
-    await post.save();
-    res.json(post);
-  } catch (error) {
-    console.error('Like post error:', error);
-    res.status(500).json({ message: 'Server error while toggling like', error: error.message });
+exports.getPosts = route(async (req, res) => {
+  const { before, limit = '10' } = req.query;
+  if (typeof limit !== 'string' || !/^([1-9]|1[0-9]|20)$/.test(limit) ||
+      (before !== undefined && (typeof before !== 'string' || !/^[a-f0-9]{24}$/i.test(before)))) {
+    return res.status(400).json({ message: 'Invalid cursor or limit (1–20)' });
   }
-};
+  // One extra record tells us if another page exists without counting every post.
+  const posts = await Post.find(before ? { _id: { $lt: before } } : {}).sort({ _id: -1 }).limit(Number(limit) + 1).lean();
+  const hasMore = posts.length > Number(limit);
+  if (hasMore) posts.pop();
+  res.json({ posts, hasMore });
+});
 
-// @desc    Add a comment to a post
-// @route   POST /api/posts/:id/comment
-// @access  Private
-const commentPost = async (req, res) => {
-  try {
-    const { comment } = req.body;
+function respond(res, post) {
+  if (!post) return res.status(404).json({ message: 'Post not found' });
+  res.json(post);
+}
 
-    if (!comment || comment.trim() === '') {
-      return res.status(400).json({ message: 'Comment text is required' });
-    }
+exports.likePost = route(async (req, res) => {
+  const { liked } = req.body || {};
+  if (typeof liked !== 'boolean') return res.status(400).json({ message: 'Specify liked as true or false' });
+  // Match by account ID so concurrent requests cannot insert a second like.
+  const filter = { _id: req.params.id };
+  if (liked) filter['likes.userId'] = { $ne: req.user.id };
+  const update = liked ? { $push: { likes: author(req) } } : { $pull: { likes: { userId: req.user.id } } };
+  const post = await Post.findOneAndUpdate(filter, update, { new: true });
+  respond(res, post || await Post.findById(req.params.id));
+});
 
-    const post = await Post.findById(req.params.id);
-
-    if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
-    }
-
-    const newComment = {
-      userId: req.user.id,
-      username: req.user.username,
-      comment: comment.trim(),
-      createdAt: new Date(),
-    };
-
-    post.comments.push(newComment);
-    await post.save();
-
-    res.json(post);
-  } catch (error) {
-    console.error('Comment post error:', error);
-    res.status(500).json({ message: 'Server error while adding comment', error: error.message });
+exports.commentPost = route(async (req, res) => {
+  const { comment } = req.body || {};
+  if (typeof comment !== 'string' || !comment.trim() || comment.length > 1000) {
+    return res.status(400).json({ message: 'Write a comment of 1–1000 characters' });
   }
-};
-
-module.exports = {
-  createPost,
-  getPosts,
-  likePost,
-  commentPost,
-};
+  const update = { $push: { comments: { ...author(req), comment: comment.trim() } } };
+  respond(res, await Post.findByIdAndUpdate(req.params.id, update, { new: true }));
+});

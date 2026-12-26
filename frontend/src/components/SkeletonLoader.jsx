@@ -1,5 +1,5 @@
-import React from 'react';
-import { Card, CardHeader, CardContent, Skeleton, Box } from '@mui/material';
+
+import { Card, CardHeader, CardContent, Skeleton } from '@mui/material';
 
 const SkeletonLoader = ({ count = 3 }) => {
   const items = Array.from(new Array(count));

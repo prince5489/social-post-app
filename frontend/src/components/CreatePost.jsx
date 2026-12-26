@@ -1,8 +1,8 @@
-import React, { useState, useRef } from 'react';
-import { Card, Button, TextField, Box, Avatar, IconButton, Typography, CircularProgress } from '@mui/material';
+import { useState, useRef, useEffect } from 'react';
+import { Card, Button, TextField, Box, Avatar, IconButton, CircularProgress } from '@mui/material';
 import { PhotoCamera as PhotoCameraIcon, Close as CloseIcon, Send as SendIcon } from '@mui/icons-material';
-import { useAuth, api } from '../context/AuthContext';
-import { getAvatarColor } from './Navbar';
+import { useAuth, api } from '../context/session';
+import { getAvatarColor } from './avatar';
 
 const CreatePost = ({ onPostCreated, showToast }) => {
   const { user } = useAuth();
@@ -10,6 +10,7 @@ const CreatePost = ({ onPostCreated, showToast }) => {
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useEffect(() => () => { if (imagePreview) URL.revokeObjectURL(imagePreview); }, [imagePreview]);
   const fileInputRef = useRef(null);
 
   const handleImageChange = (e) => {
@@ -85,7 +86,7 @@ const CreatePost = ({ onPostCreated, showToast }) => {
   const initials = username.substring(0, 2).toUpperCase();
 
   return (
-    <Card sx={{ p: 2.5, mb: 3, border: '1px solid', borderColor: 'divider' }}>
+    <Card sx={{ p: { xs: 1.5, sm: 2.5 }, mb: 3, border: '1px solid', borderColor: 'divider' }}>
       <Box display="flex" gap={2} alignItems="flex-start">
         <Avatar
           sx={{
@@ -99,8 +100,9 @@ const CreatePost = ({ onPostCreated, showToast }) => {
           {initials}
         </Avatar>
 
-        <Box component="form" onSubmit={handleSubmit} flexGrow={1}>
+        <Box component="form" onSubmit={handleSubmit} flexGrow={1} minWidth={0}>
           <TextField
+            inputProps={{ maxLength: 4000 }}
             multiline
             rows={2}
             fullWidth
@@ -164,7 +166,7 @@ const CreatePost = ({ onPostCreated, showToast }) => {
                   disabled={isSubmitting}
                   sx={{ color: 'text.secondary', '&:hover': { color: 'primary.main' } }}
                 >
-                  Photo/Video
+                  Photo
                 </Button>
               </label>
             </Box>

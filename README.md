@@ -1,296 +1,67 @@
-# Mini Social Post Application
+# MiniSocial
 
-A modern, full-stack micro social media feed application inspired by the TaskPlanet social feed page. Users can create accounts, securely log in, publish text and/or image posts, toggle likes on posts, and participate in discussion threads via inline comments. The frontend is built on **React** with a premium **Material UI (MUI)** design system, and the backend leverages **Node.js, Express, and MongoDB Atlas**.
+[Public repository](https://github.com/prince5489/social-post-app) · [Vercel feed](https://social-post-app-htzr.vercel.app) · [Render API target](https://social-post-app-938t.onrender.com/api/posts)
 
----
+A React and Material UI feed with Express, Mongoose and MongoDB Atlas. Anyone can read. Signed-in members can publish text, attach an image, like or unlike, and comment. The feed includes previews, loading skeletons, retry and empty states, dark mode and a Load more button.
 
-## Folder Structure
+## Local setup
 
-```text
-social-post-app/
-├── backend/
-│   ├── config/
-│   │   └── db.js            # Mongoose database connector
-│   ├── controllers/
-│   │   ├── authController.js# Registration and login controllers
-│   │   └── postController.js# Post, like, and comment controllers
-│   ├── middleware/
-│   │   └── authMiddleware.js# Protected routes validation (JWT)
-│   ├── models/
-│   │   ├── User.js          # User collection schema (Collection 1)
-│   │   └── Post.js          # Post collection schema (Collection 2)
-│   ├── routes/
-│   │   ├── authRoutes.js    # Auth endpoints router
-│   │   └── postRoutes.js    # Post endpoints router (with Multer upload config)
-│   ├── uploads/             # (Auto-generated) Static image files destination
-│   ├── .env.example         # Template for environment configuration
-│   ├── package.json         # Server scripts and dependencies
-│   └── server.js            # Express application entrypoint
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── CreatePost.jsx  # Rich text/media composer component
-│   │   │   ├── Navbar.jsx      # Navigation header (Initials avatar with hash color)
-│   │   │   ├── PostCard.jsx    # Feed item with like toggle and comments
-│   │   │   └── SkeletonLoader.jsx # Modern visual skeleton placeholders
-│   │   ├── context/
-│   │   │   └── AuthContext.jsx # Context for JWT storage, state, and axios api client
-│   │   ├── pages/
-│   │   │   ├── Feed.jsx        # Scroll feed (with IntersectionObserver infinite scroll)
-│   │   │   ├── Login.jsx       # Custom authenticated validation login panel
-│   │   │   └── Signup.jsx      # User account signup setup
-│   │   ├── App.jsx             # React routing & providers wrapper
-│   │   ├── index.css           # Global typography & scrollbar configurations
-│   │   ├── main.jsx            # DOM compiler mount
-│   │   └── theme.js            # Custom Material UI (MUI) design system token
-│   ├── .env.example            # Template for client environment configuration
-│   ├── index.html              # HTML DOM scaffolding entry
-│   ├── package.json            # React bundle configuration
-│   └── vite.config.js          # Vite build options configuration
-│
-└── README.md                   # This instruction manual
+Use Node 22.12+ or Node 24. Run each folder in a separate terminal. For a fresh clone run the following from the repository root.
+
+```sh
+cd backend
+npm ci
+cp .env.example .env
+openssl rand -hex 32
 ```
 
----
+Put the generated value in JWT_SECRET. Set MONGO_URI to your private Atlas connection string with a database name or start MongoDB locally at the example address. Set CLIENT_ORIGIN to the exact browser origin without a trailing slash. Start with `npm run dev` on port 5002.
 
-## Technical Specifications & Features
+```sh
+cd frontend
+npm ci
+cp .env.example .env
+npm run dev
+```
 
-### Core Stack
-* **Frontend**: React.js, React Router, Axios, Material UI (MUI) components & icons.
-* **Backend**: Node.js, Express.js.
-* **Database**: MongoDB Atlas using Mongoose ODM.
-* **Image Uploads**: Form data uploads processed by `multer` and served statically.
-* **State & Authorization**: React Context API & JWT (JSON Web Tokens) stored in browser storage.
+Open http://localhost:5173. The frontend example uses VITE_API_URL=http://localhost:5002/api and VITE_BACKEND_URL=http://localhost:5002. Browser settings are public. Keep all credentials in backend environment variables.
 
-### Security
-* **Password Hashing**: Done via `bcryptjs` before committing to database.
-* **Protected Routes**: Middleware verifies authentication tokens for writing, liking, or commenting.
+## How to explain the implementation
 
-### UX Touches
-* **Optimistic UI Updates**: Likes toggle instantly in the client and rollback automatically on error to guarantee fluid visual response.
-* **Initials Avatars**: Generates user avatar initials with random distinct color palettes determined by hashing their username string.
-* **Infinite Scroll**: Modern Intersection Observer listens for scrolling to fetch pages without hard buttons.
-* **Skeleton Loaders**: Provides structural feed mockups during async page requests.
+1. **Identity.** Signup hashes the password with bcrypt. Login compares the password and issues a one-day JWT. React sends it as a Bearer token. Express takes the author from the verified token. Logout clears local storage. An already copied token remains valid until expiry.
+2. **Storage.** Only users and posts are collections. A post embeds likes and comments with user IDs and usernames. Sharp decodes uploads and stores a resized WebP inside the post. A separate HTTP endpoint serves the bytes so feed JSON stays small. Animated GIFs become still images. Legacy uploads need migration from the old filesystem.
+3. **Pagination.** The client sends the last visible ID. MongoDB reads smaller IDs in descending order, fetching one extra to detect another page. A newly published post can appear at the top without shifting the next page.
+4. **Interactions.** React changes the heart immediately and rolls back on failure. MongoDB checks the user ID and inserts the like in one operation. A repeated like has the same result. Comments appear from the saved response without a reload. Other browsers refresh to see changes.
 
----
+## HTTP API
 
-## API Reference
+All paths begin with /api. Send JSON except for file uploads.
 
-### Authentication API
+| Method and path | Body or query | Access |
+| --- | --- | --- |
+| POST /auth/signup | username, email, password | Public |
+| POST /auth/login | email, password | Public |
+| GET /posts | limit 1–20, optional before ID | Public |
+| GET /posts/:id/image | WebP response | Public |
+| POST /posts | text up to 4000 characters, multipart image up to 5 MB and 25 MP, or both | Member |
+| POST /posts/:id/like | liked boolean | Member |
+| POST /posts/:id/comment | comment up to 1000 characters | Member |
 
-#### Register User
-* **URL**: `POST /api/auth/signup`
-* **Request Body**:
-  ```json
-  {
-    "username": "johndoe",
-    "email": "john@example.com",
-    "password": "securepassword123"
-  }
-  ```
-* **Success Response (201 Created)**:
-  ```json
-  {
-    "_id": "603d2b2f...",
-    "username": "johndoe",
-    "email": "john@example.com",
-    "token": "eyJhbGciOiJIUzI1Ni..."
-  }
-  ```
+Successful creation returns 201. Check 400 for invalid input, 401 for authentication, 404 for missing posts and 409 for duplicate accounts.
 
-#### Authenticate User
-* **URL**: `POST /api/auth/login`
-* **Request Body**:
-  ```json
-  {
-    "email": "john@example.com",
-    "password": "securepassword123"
-  }
-  ```
-* **Success Response (200 OK)**:
-  ```json
-  {
-    "_id": "603d2b2f...",
-    "username": "johndoe",
-    "email": "john@example.com",
-    "token": "eyJhbGciOiJIUzI1Ni..."
-  }
-  ```
+## Test and demonstrate
 
-### Posts API
+Run `npm test` in backend with local MongoDB running. TEST_MONGO_URI can point at a separate test server. The suite creates and drops a randomly named test database. Run `npm run lint && npm run build` in frontend.
 
-#### Create Post
-* **URL**: `POST /api/posts`
-* **Headers**: `Content-Type: multipart/form-data`, `Authorization: Bearer <token>`
-* **Form Fields**:
-  * `text` (String, optional)
-  * `image` (File, binary payload, optional)
-  * *Note: At least one field (text or image) is strictly required.*
-* **Success Response (201 Created)**:
-  ```json
-  {
-    "_id": "603d3c7a...",
-    "userId": "603d2b2f...",
-    "username": "johndoe",
-    "text": "My very first post!",
-    "image": "/uploads/172345678-random.png",
-    "likes": [],
-    "comments": [],
-    "createdAt": "2026-06-03T02:00:00.000Z"
-  }
-  ```
+1. Open a private browser window and check public reading. Sign up in another window, publish text, image and a captioned image. Try whitespace alone.
+2. Sign in as a second user, like and comment. Reload both windows and compare usernames and counts. Unlike once and check the count again.
+3. Add enough posts for a second page. Check Load more at phone width. Simulate offline mode and retry after reconnecting.
+4. Repeat on the hosted URLs after deployment. Check an image after restarting the backend.
 
-#### Fetch Public Feed (Paginated)
-* **URL**: `GET /api/posts?page=1&limit=5`
-* **Access**: Public (Guests can read feed)
-* **Success Response (200 OK)**:
-  ```json
-  {
-    "posts": [
-      {
-        "_id": "603d3c7a...",
-        "userId": "603d2b2f...",
-        "username": "johndoe",
-        "text": "My very first post!",
-        "image": "/uploads/172345678-random.png",
-        "likes": [],
-        "comments": [],
-        "createdAt": "2026-06-03T02:00:00.000Z"
-      }
-    ],
-    "currentPage": 1,
-    "totalPages": 5,
-    "totalPosts": 25,
-    "hasMore": true
-  }
-  ```
+## Deployment
 
-#### Like/Unlike Toggle on Post
-* **URL**: `POST /api/posts/:id/like`
-* **Headers**: `Authorization: Bearer <token>`
-* **Success Response (200 OK)**:
-  ```json
-  {
-    "_id": "603d3c7a...",
-    "likes": [
-      { "userId": "603d2b2f...", "username": "johndoe" }
-    ],
-    "...": "other post fields"
-  }
-  ```
+Rotate previously committed credentials before use. Removing a file from the latest commit leaves earlier revisions accessible.
 
-#### Add Comment on Post
-* **URL**: `POST /api/posts/:id/comment`
-* **Headers**: `Authorization: Bearer <token>`
-* **Request Body**:
-  ```json
-  {
-    "comment": "Nice post!"
-  }
-  ```
-* **Success Response (200 OK)**:
-  ```json
-  {
-    "_id": "603d3c7a...",
-    "comments": [
-      {
-        "userId": "603e91b...",
-        "username": "janedoe",
-        "comment": "Nice post!",
-        "createdAt": "2026-06-03T02:15:00.000Z"
-      }
-    ],
-    "...": "other post fields"
-  }
-  ```
-
----
-
-## Local Setup
-
-### 1. Prerequisite
-* Make sure you have **Node.js** (v18+) and **MongoDB** installed and running on your system.
-
-### 2. Configure Backend
-1. Go to the `backend/` directory:
-   ```bash
-   cd backend
-   ```
-2. Install server packages:
-   ```bash
-   npm install
-   ```
-3. Create a `.env` file inside the `backend/` folder and populate it:
-   ```env
-   PORT=5000
-   NODE_ENV=development
-   MONGO_URI=mongodb://localhost:27017/social-post-db
-   JWT_SECRET=development_secret_key_change_me
-   ```
-4. Fire up the backend api server:
-   ```bash
-   npm run dev
-   ```
-
-### 3. Configure Frontend
-1. Open a new terminal session and navigate to the `frontend/` directory:
-   ```bash
-   cd frontend
-   ```
-2. Install client packages:
-   ```bash
-   npm install
-   ```
-3. Create a `.env` file inside the `frontend/` folder:
-   ```env
-   VITE_API_URL=http://localhost:5000/api
-   VITE_BACKEND_URL=http://localhost:5000
-   ```
-4. Start the frontend React server:
-   ```bash
-   npm run dev
-   ```
-5. Click the link printed in terminal (e.g. `http://localhost:5173`) to launch the client application in your browser.
-
----
-
-## Production Deployment Guide
-
-Follow these steps to deploy the application for production:
-
-### Database: MongoDB Atlas
-1. Sign in to [MongoDB Atlas](https://www.mongodb.com/cloud/atlas).
-2. Create a new Database Cluster (free shared tier M0 is perfect).
-3. Under **Network Access**, add `0.0.0.0/0` (allow all traffic) or whitelist the IP address ranges of your Render application instances.
-4. Under **Database Access**, create a user account with read/write access.
-5. In your cluster dashboard, click **Connect** -> **Drivers**, select Node.js, and copy the connection URI template. Replace `<password>` and `<username>` in the string to get your production URL.
-
-### Backend: Render
-1. Sign in to [Render](https://render.com/).
-2. Create a **New Web Service** and select your GitHub repository.
-3. Set the following settings:
-   * **Root Directory**: `backend`
-   * **Runtime**: `Node`
-   * **Build Command**: `npm install`
-   * **Start Command**: `npm start`
-4. Expand the **Environment** drawer and declare:
-   * `MONGO_URI`: (your MongoDB Atlas connection string from step 5 above)
-   * `JWT_SECRET`: (a robust custom secret string)
-   * `NODE_ENV`: `production`
-5. Save and trigger deployment. Copy the service URL (e.g., `https://my-backend.onrender.com`).
-6. *Optional Storage Note*: Render disk storage is ephemeral by default. For permanent image persistence, mount a persistent disk at path `/opt/render/project/src/backend/uploads` inside the render console dashboard, or connect to a service like Cloudinary.
-
-### Frontend: Vercel
-1. Log in to [Vercel](https://vercel.com/).
-2. Select **Add New Project** and connect your GitHub repository.
-3. Configure project options:
-   * **Framework Preset**: `Vite`
-   * **Root Directory**: `frontend`
-   * **Build Command**: `npm run build`
-   * **Output Directory**: `dist`
-4. Expand **Environment Variables** and add:
-   * `VITE_API_URL`: `https://my-backend.onrender.com/api` (use your deployed Render URL)
-   * `VITE_BACKEND_URL`: `https://my-backend.onrender.com` (your backend base URL for loading uploaded media)
-5. Click **Deploy**. Vercel will build and output your production static assets, offering you a secure link (e.g., `https://my-social.vercel.app`).
+- Atlas — create a database user scoped to the application database and allow the Render service outbound addresses.
+- Render — use the repository root, build with `npm install` and start with `node server.js`. Set ATLAS_URI and SESSION_SECRET to fresh private values. The root launcher maps them to MONGO_URI and JWT_SECRET. Set CLIENT_ORIGIN to the Vercel origin. Check that the API link returns JSON.
+- Vercel — use frontend as the Vite project root with `npm run build` and output dist. For a repository-root project the root vercel.json builds frontend/dist. Set VITE_API_URL=https://social-post-app-938t.onrender.com/api and VITE_BACKEND_URL=https://social-post-app-938t.onrender.com. Redeploy after environment changes.

@@ -1,44 +1,20 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
-import axios from 'axios';
-
-// Create API Client with auto base URL
-export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5002/api',
-});
-
-// Axios Request Interceptor to inject JWT
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-const AuthContext = createContext(null);
+import { useState } from 'react';
+import { api, AuthContext } from './session';
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  // Initialize auth state from local storage
-  useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    const storedToken = localStorage.getItem('token');
-    if (storedUser && storedToken) {
-      setUser(JSON.parse(storedUser));
+  const [user, setUser] = useState(() => {
+    try {
+      return localStorage.getItem('token') ? JSON.parse(localStorage.getItem('user')) : null;
+    } catch {
+      return null;
     }
-    setLoading(false);
-  }, []);
+  });
 
   // Login handler
   const login = async (email, password) => {
     try {
-      const response = await axios.post(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5002/api'}/auth/login`,
+      const response = await api.post(
+        '/auth/login',
         { email, password }
       );
       const data = response.data;
@@ -57,8 +33,8 @@ export const AuthProvider = ({ children }) => {
   // Signup handler
   const signup = async (username, email, password) => {
     try {
-      const response = await axios.post(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5002/api'}/auth/signup`,
+      const response = await api.post(
+        '/auth/signup',
         { username, email, password }
       );
       const data = response.data;
@@ -83,7 +59,7 @@ export const AuthProvider = ({ children }) => {
 
   const value = {
     user,
-    loading,
+    loading: false,
     login,
     signup,
     logout,
@@ -91,13 +67,4 @@ export const AuthProvider = ({ children }) => {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-// Hook for using authentication context
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
 };

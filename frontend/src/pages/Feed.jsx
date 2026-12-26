@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Container, Typography, Box, Alert, Snackbar, Button, Paper } from '@mui/material';
 import { Link } from 'react-router-dom';
-import { useAuth, api } from '../context/AuthContext';
+import { useAuth, api } from '../context/session';
 import CreatePost from '../components/CreatePost';
 import PostCard from '../components/PostCard';
 import SkeletonLoader from '../components/SkeletonLoader';
@@ -12,7 +12,8 @@ const Feed = () => {
   
   // Feed posts state
   const [posts, setPosts] = useState([]);
-  const [page, setPage] = useState(1);
+  const [failed, setFailed] = useState(false);
+  const cursor = useRef();
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
   const [initialLoad, setInitialLoad] = useState(true);
@@ -37,54 +38,38 @@ const Feed = () => {
     setToast({ ...toast, open: false });
   };
 
-  // Fetch posts from API
-  const fetchPosts = async (pageNum, replace = false) => {
-    setLoading(true);
+  const fetchPosts = async (signal) => {
+
     try {
-      const response = await api.get(`/posts?page=${pageNum}&limit=5`);
-      const { posts: newPosts, hasMore: moreAvailable } = response.data;
-      
-      setPosts((prevPosts) => {
-        if (replace) return newPosts;
-        // Merge without duplicates
-        const postMap = new Map();
-        prevPosts.forEach(p => postMap.set(p._id, p));
-        newPosts.forEach(p => postMap.set(p._id, p));
-        return Array.from(postMap.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      const { data } = await api.get('/posts', { params: { before: cursor.current, limit: 5 }, signal });
+      if (signal?.aborted) return;
+      cursor.current = data.posts.at(-1)?._id;
+      setPosts(previous => {
+        const ids = new Set(previous.map(post => post._id));
+        return [...previous, ...data.posts.filter(post => !ids.has(post._id))];
       });
-      
-      setHasMore(moreAvailable);
-    } catch (error) {
-      console.error('Fetch posts error:', error);
-      showToast('Error loading posts feed. Please try again.', 'error');
+      setHasMore(data.hasMore);
+    } catch {
+      if (!signal?.aborted) setFailed(true);
     } finally {
-      setLoading(false);
-      setInitialLoad(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+        setInitialLoad(false);
+      }
     }
   };
 
-  // Fetch initial posts on mount or page trigger
-  useEffect(() => {
-    fetchPosts(page, page === 1);
-  }, [page]);
+  const loadMore = () => {
+    setLoading(true);
+    setFailed(false);
+    fetchPosts();
+  };
 
-  // Infinite scroll intersection observer setup
-  const observer = useRef();
-  const lastPostElementRef = useCallback(
-    (node) => {
-      if (loading) return;
-      if (observer.current) observer.current.disconnect();
-      
-      observer.current = new IntersectionObserver((entries) => {
-        if (entries[0].isIntersecting && hasMore) {
-          setPage((prevPage) => prevPage + 1);
-        }
-      });
-      
-      if (node) observer.current.observe(node);
-    },
-    [loading, hasMore]
-  );
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPosts(controller.signal);
+    return () => controller.abort();
+  }, []);
 
   // Callback when a new post is successfully created
   const handlePostCreated = (newPost) => {
@@ -145,22 +130,15 @@ const Feed = () => {
           <ChatIcon color="primary" /> Public Feed
         </Typography>
 
-        {initialLoad ? (
+        {failed && <Alert severity="error" action={<Button onClick={loadMore}>Retry</Button>}>Couldn’t load posts.</Alert>}
+        {initialLoad || (loading && !posts.length) ? (
           <SkeletonLoader count={3} />
         ) : posts.length > 0 ? (
           <Box>
-            {posts.map((post, index) => {
-              if (posts.length === index + 1) {
-                return (
-                  <div ref={lastPostElementRef} key={post._id}>
-                    <PostCard post={post} showToast={showToast} />
-                  </div>
-                );
-              } else {
-                return <PostCard key={post._id} post={post} showToast={showToast} />;
-              }
-            })}
-
+            {posts.map(post => <PostCard key={post._id} post={post} showToast={showToast} />)}
+            {hasMore && !loading && !failed && (
+              <Button fullWidth variant="outlined" onClick={loadMore}>Load more posts</Button>
+            )}
             {loading && (
               <Box sx={{ my: 3 }}>
                 <SkeletonLoader count={1} />
@@ -184,7 +162,7 @@ const Feed = () => {
               </Typography>
             )}
           </Box>
-        ) : (
+        ) : failed ? null : (
           <Paper
             elevation={0}
             sx={{

@@ -5,7 +5,7 @@ const protect = (req, res, next) => {
 
   if (
     req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
+    req.headers.authorization.startsWith('Bearer ')
   ) {
     try {
       // Extract token
@@ -22,7 +22,6 @@ const protect = (req, res, next) => {
 
       next();
     } catch (error) {
-      console.error(error);
       return res.status(401).json({ message: 'Not authorized, token failed' });
     }
   }

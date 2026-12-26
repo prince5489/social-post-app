@@ -1,22 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Card, CardHeader, CardContent, CardActions, Avatar, Typography, IconButton, Box, Button, TextField, Collapse, Divider, List, ListItem, ListItemAvatar, ListItemText } from '@mui/material';
 import { Favorite as FavoriteIcon, FavoriteBorder as FavoriteBorderIcon, ChatBubbleOutline as ChatBubbleOutlineIcon, Send as SendIcon } from '@mui/icons-material';
-import { useAuth, api } from '../context/AuthContext';
-import { getAvatarColor } from './Navbar';
+import { useAuth, api } from '../context/session';
+import { getAvatarColor } from './avatar';
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5002';
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || (import.meta.env.PROD ? 'https://social-post-app-938t.onrender.com' : 'http://localhost:5002');
 
 const PostCard = ({ post, showToast }) => {
   const { user, isAuthenticated } = useAuth();
   const [localPost, setLocalPost] = useState(post);
+  const [liking, setLiking] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
-
-  // Keep local post sync with changes from props
-  useEffect(() => {
-    setLocalPost(post);
-  }, [post]);
 
   const hasLiked = isAuthenticated && localPost.likes?.some(
     (like) => like.userId === user?.id
@@ -28,6 +24,7 @@ const PostCard = ({ post, showToast }) => {
       return;
     }
 
+    setLiking(true);
     // Optimistic UI updates
     const backupPost = { ...localPost };
     let updatedLikes = [...(localPost.likes || [])];
@@ -41,7 +38,7 @@ const PostCard = ({ post, showToast }) => {
     setLocalPost({ ...localPost, likes: updatedLikes });
 
     try {
-      const response = await api.post(`/posts/${localPost._id}/like`);
+      const response = await api.post(`/posts/${localPost._id}/like`, { liked: !hasLiked });
       // Update with server state
       setLocalPost(response.data);
     } catch (error) {
@@ -49,6 +46,8 @@ const PostCard = ({ post, showToast }) => {
       // Revert to backup on failure
       setLocalPost(backupPost);
       showToast(error.response?.data?.message || 'Error updating like status', 'error');
+    } finally {
+      setLiking(false);
     }
   };
 
@@ -108,7 +107,7 @@ const PostCard = ({ post, showToast }) => {
 
       <CardContent sx={{ pt: 0, pb: 1 }}>
         {localPost.text && (
-          <Typography variant="body1" sx={{ whiteSpace: 'pre-line', mb: imageUrl ? 2 : 0 }}>
+          <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', mb: imageUrl ? 2 : 0 }}>
             {localPost.text}
           </Typography>
         )}
@@ -134,7 +133,7 @@ const PostCard = ({ post, showToast }) => {
       {/* Action Footer */}
       <CardActions sx={{ px: 2, py: 1, borderTop: '1px solid', borderColor: 'divider', justifyContent: 'space-between' }}>
         <Box display="flex" alignItems="center" gap={0.5}>
-          <IconButton onClick={handleLike} size="small" color={hasLiked ? 'primary' : 'default'} sx={{ transition: 'scale 0.2s', '&:active': { scale: '0.8' } }}>
+          <IconButton aria-label={hasLiked ? "Unlike" : "Like"} disabled={liking || isSubmittingComment} onClick={handleLike} size="small" color={hasLiked ? 'primary' : 'default'} sx={{ transition: 'scale 0.2s', '&:active': { scale: '0.8' } }}>
             {hasLiked ? <FavoriteIcon /> : <FavoriteBorderIcon />}
           </IconButton>
           <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', minWidth: 16 }}>
@@ -149,7 +148,7 @@ const PostCard = ({ post, showToast }) => {
           color="inherit"
           sx={{ color: 'text.secondary', fontWeight: 600 }}
         >
-          {localPost.comments?.length || 0} Comments
+          {localPost.comments?.length || 0} {localPost.comments?.length === 1 ? 'Comment' : 'Comments'}
         </Button>
       </CardActions>
 
@@ -214,7 +213,7 @@ const PostCard = ({ post, showToast }) => {
                 placeholder="Write a comment..."
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
-                disabled={isSubmittingComment}
+                disabled={liking || isSubmittingComment}
                 variant="outlined"
                 sx={{
                   bgcolor: 'background.paper',
@@ -223,7 +222,7 @@ const PostCard = ({ post, showToast }) => {
                   },
                 }}
               />
-              <IconButton type="submit" color="primary" disabled={isSubmittingComment || !newComment.trim()} size="small" sx={{ alignSelf: 'center' }}>
+              <IconButton aria-label="Send comment" type="submit" color="primary" disabled={liking || isSubmittingComment || !newComment.trim()} size="small" sx={{ alignSelf: 'center' }}>
                 <SendIcon />
               </IconButton>
             </Box>

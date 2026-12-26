@@ -1,18 +1,15 @@
-import React, { createContext, useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, CssBaseline, Box } from '@mui/material';
 import { getTheme } from './theme';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/session';
 import Navbar from './components/Navbar';
 import Feed from './pages/Feed';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 
-// Context for toggling theme color mode globally
-export const ColorModeContext = createContext({ 
-  toggleColorMode: () => {},
-  mode: 'light' 
-});
+import { ColorModeContext } from './context/colorMode';
 
 // Helper route wrapper to prevent logged-in users from hitting login/signup pages
 const GuestRoute = ({ children }) => {
