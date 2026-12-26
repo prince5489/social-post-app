@@ -3,6 +3,6 @@
 if (process.env.RENDER) {
   process.env.MONGO_URI = process.env.ATLAS_URI || '';
   process.env.JWT_SECRET = process.env.SESSION_SECRET || '';
-  process.env.CLIENT_ORIGIN ||= 'https://social-post-app-htzr.vercel.app';
+  process.env.CLIENT_ORIGIN ||= 'https://social-post-app-555c.vercel.app';
 }
 require('./backend/server').start();

@@ -1,6 +1,6 @@
 # MiniSocial
 
-[Public repository](https://github.com/prince5489/social-post-app) · [Vercel feed](https://social-post-app-htzr.vercel.app) · [Render API target](https://social-post-app-938t.onrender.com/api/posts)
+[Public repository](https://github.com/prince5489/social-post-app) · [Vercel feed](https://social-post-app-555c.vercel.app) · [Render API target](https://social-post-app-938t.onrender.com/api/posts)
 
 A React and Material UI feed with Express, Mongoose and MongoDB Atlas. Anyone can read. Signed-in members can publish text, attach an image, like or unlike, and comment. The feed includes previews, loading skeletons, retry and empty states, dark mode and a Load more button.
 
