@@ -62,11 +62,9 @@ const postSchema = new mongoose.Schema(
 );
 
 // Prevent posts with neither text nor image
-postSchema.pre('validate', function (next) {
+postSchema.pre('validate', function () {
   if (!this.text && !this.image) {
-    next(new Error('At least text or image is required to create a post'));
-  } else {
-    next();
+    this.invalidate('text', 'Add text or an image');
   }
 });
 

@@ -56,7 +56,7 @@ exports.likePost = route(async (req, res) => {
   const filter = { _id: req.params.id };
   if (liked) filter['likes.userId'] = { $ne: req.user.id };
   const update = liked ? { $push: { likes: author(req) } } : { $pull: { likes: { userId: req.user.id } } };
-  const post = await Post.findOneAndUpdate(filter, update, { new: true });
+  const post = await Post.findOneAndUpdate(filter, update, { returnDocument: 'after' });
   respond(res, post || await Post.findById(req.params.id));
 });
 
@@ -66,5 +66,5 @@ exports.commentPost = route(async (req, res) => {
     return res.status(400).json({ message: 'Write a comment of 1–1000 characters' });
   }
   const update = { $push: { comments: { ...author(req), comment: comment.trim() } } };
-  respond(res, await Post.findByIdAndUpdate(req.params.id, update, { new: true }));
+  respond(res, await Post.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' }));
 });
