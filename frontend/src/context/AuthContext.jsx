@@ -25,7 +25,7 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       return {
         success: false,
-        message: error.response?.data?.message || 'Login failed. Please check your credentials.',
+        message: error.response?.data?.message || error.message,
       };
     }
   };
@@ -45,7 +45,7 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       return {
         success: false,
-        message: error.response?.data?.message || 'Signup failed. Please try again.',
+        message: error.response?.data?.message || error.message,
       };
     }
   };
