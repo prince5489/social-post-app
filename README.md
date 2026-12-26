@@ -44,6 +44,7 @@ All paths begin with /api. Send JSON except for file uploads.
 | GET /posts | limit 1–20, optional before ID | Public |
 | GET /posts/:id/image | WebP response | Public |
 | POST /posts | text up to 4000 characters, multipart image up to 5 MB and 25 MP, or both | Member |
+| DELETE /posts/:id | No body. Returns 204 on deletion and 403 for another author | Author only |
 | POST /posts/:id/like | liked boolean | Member |
 | POST /posts/:id/comment | comment up to 1000 characters | Member |
 
@@ -56,7 +57,8 @@ Run `npm test` in backend with local MongoDB running. TEST_MONGO_URI can point a
 1. Open a private browser window and check public reading. Sign up in another window, publish text, image and a captioned image. Try whitespace alone.
 2. Sign in as a second user, like and comment. Reload both windows and compare usernames and counts. Unlike once and check the count again.
 3. Add enough posts for a second page. Check Load more at phone width. Simulate offline mode and retry after reconnecting.
-4. Repeat on the hosted URLs after deployment. Check an image after restarting the backend.
+4. Check that only the author sees the trash icon. Cancel once, then confirm deletion and refresh to verify the post and its embedded reactions are gone.
+5. Repeat on the hosted URLs after deployment. Check an image after restarting the backend.
 
 ## Deployment
 

@@ -25,10 +25,20 @@ exports.createPost = route(async (req, res) => {
   res.status(201).json(await Post.findById(post.id));
 });
 
+exports.deletePost = route(async (req, res) => {
+  // Check ownership in the delete itself, using only the verified JWT identity.
+  const result = await Post.deleteOne({ _id: req.params.id, userId: req.user.id });
+  if (result.deletedCount) return res.status(204).end();
+  if (await Post.exists({ _id: req.params.id })) {
+    return res.status(403).json({ message: 'You can only delete your own posts.' });
+  }
+  res.status(404).json({ message: 'Post not found.' });
+});
+
 exports.image = route(async (req, res) => {
   const post = await Post.findById(req.params.id).select('imageData');
   if (!post?.imageData) return res.sendStatus(404);
-  res.type('webp').set('Cache-Control', 'public, max-age=86400').send(post.imageData);
+  res.type('webp').set('Cache-Control', 'private, no-cache').send(post.imageData);
 });
 
 exports.getPosts = route(async (req, res) => {

@@ -1,18 +1,42 @@
 import React, { useState } from 'react';
-import { Card, CardHeader, CardContent, CardActions, Avatar, Typography, IconButton, Box, Button, TextField, Collapse, Divider, List, ListItem, ListItemAvatar, ListItemText } from '@mui/material';
-import { Favorite as FavoriteIcon, FavoriteBorder as FavoriteBorderIcon, ChatBubbleOutline as ChatBubbleOutlineIcon, Send as SendIcon } from '@mui/icons-material';
+import { Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Tooltip, Card, CardHeader, CardContent, CardActions, Avatar, Typography, IconButton, Box, Button, TextField, Collapse, Divider, List, ListItem, ListItemAvatar, ListItemText } from '@mui/material';
+import { DeleteOutline, Favorite as FavoriteIcon, FavoriteBorder as FavoriteBorderIcon, ChatBubbleOutline as ChatBubbleOutlineIcon, Send as SendIcon } from '@mui/icons-material';
 import { useAuth, api } from '../context/session';
 import { getAvatarColor } from './avatar';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || (import.meta.env.PROD ? 'https://social-post-app-938t.onrender.com' : 'http://localhost:5002');
 
-const PostCard = ({ post, showToast }) => {
+const PostCard = ({ post, showToast, onDeleted }) => {
   const { user, isAuthenticated } = useAuth();
   const [localPost, setLocalPost] = useState(post);
   const [liking, setLiking] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const isOwner = isAuthenticated && user.id === post.userId;
+
+  const handleDelete = async () => {
+    if (!isOwner || deleting) return;
+    setDeleting(true);
+    try {
+      await api.delete('/posts/' + post._id);
+      onDeleted(post._id);
+      showToast('Post deleted.');
+    } catch (error) {
+      if (error.response?.status === 404 && error.response.data?.message === 'Post not found.') {
+        onDeleted(post._id);
+        showToast('This post was already deleted.', 'info');
+      } else {
+        showToast(error.response?.data?.message || 'Couldn’t delete the post. Please try again.', 'error');
+      }
+    } finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
 
   const hasLiked = isAuthenticated && localPost.likes?.some(
     (like) => like.userId === user?.id
@@ -92,6 +116,14 @@ const PostCard = ({ post, showToast }) => {
   return (
     <Card sx={{ mb: 3, border: '1px solid', borderColor: 'divider' }}>
       <CardHeader
+        action={isOwner && (
+          <Tooltip title="Delete post">
+            <IconButton aria-label="Delete post" onClick={() => setConfirmDelete(true)}
+              sx={{ '&:hover': { color: 'error.main' } }}>
+              <DeleteOutline />
+            </IconButton>
+          </Tooltip>
+        )}
         avatar={
           <Avatar sx={{ bgcolor: getAvatarColor(localPost.username || ''), fontSize: '0.875rem', fontWeight: 700 }}>
             {postInitials}
@@ -104,6 +136,23 @@ const PostCard = ({ post, showToast }) => {
         }
         subheader={formatDate(localPost.createdAt)}
       />
+
+      {isOwner && (
+        <Dialog open={confirmDelete} onClose={() => !deleting && setConfirmDelete(false)} maxWidth="xs">
+          <DialogTitle>Delete this post?</DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+              This will permanently remove the post, its image, likes and comments.
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button autoFocus disabled={deleting} onClick={() => setConfirmDelete(false)}>Cancel</Button>
+            <Button variant="contained" color="error" disabled={deleting} onClick={handleDelete}>
+              {deleting ? 'Deleting…' : 'Delete'}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
 
       <CardContent sx={{ pt: 0, pb: 1 }}>
         {localPost.text && (

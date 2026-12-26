@@ -11,6 +11,7 @@ router.post('/', protect, (req, res, next) => {
   });
 }, posts.createPost);
 router.get('/', posts.getPosts);
+router.delete('/:id', protect, posts.deletePost);
 router.get('/:id/image', posts.image);
 router.post('/:id/like', protect, posts.likePost);
 router.post('/:id/comment', protect, posts.commentPost);

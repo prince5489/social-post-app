@@ -61,5 +61,19 @@ test('two accounts, public posts, images and concurrent reactions', async t => {
   assert.equal(last.posts[0].comments[0].username, 'Bob');
   assert.equal(last.posts[0].comments[0].comment, 'nice');
   assert.equal((await call(path + '/like', { liked: false }, b.token)).likes.length, 0);
+  async function remove(id, token, status) {
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    const result = await fetch(base + 'posts/' + id, { method: 'DELETE', headers });
+    assert.equal(result.status, status);
+  }
+  await remove(post._id, null, 401);
+  await remove('invalid', a.token, 400);
+  await remove(post._id, b.token, 403);
+  await remove(post._id, a.token, 204);
+  await remove(post._id, a.token, 404);
+  const photo = first.posts[0];
+  await remove(photo._id, a.token, 204);
+  assert.equal((await fetch(new URL(photo.image, base))).status, 404);
+  assert.deepEqual((await call('posts')).posts.map(p => p._id), [first.posts[1]._id]);
   assert.deepEqual((await mongoose.connection.db.listCollections().toArray()).map(c => c.name).sort(), ['posts', 'users']);
 });

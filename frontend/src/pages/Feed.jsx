@@ -71,6 +71,10 @@ const Feed = () => {
     return () => controller.abort();
   }, []);
 
+  const removePost = id => {
+    setPosts(previous => previous.filter(post => post._id !== id));
+  };
+
   // Callback when a new post is successfully created
   const handlePostCreated = (newPost) => {
     // Prepends new post to the top of the feed list
@@ -133,9 +137,9 @@ const Feed = () => {
         {failed && <Alert severity="error" action={<Button onClick={loadMore}>Retry</Button>}>Couldn’t load posts.</Alert>}
         {initialLoad || (loading && !posts.length) ? (
           <SkeletonLoader count={3} />
-        ) : posts.length > 0 ? (
+        ) : posts.length > 0 || hasMore ? (
           <Box>
-            {posts.map(post => <PostCard key={post._id} post={post} showToast={showToast} />)}
+            {posts.map(post => <PostCard key={post._id} post={post} onDeleted={removePost} showToast={showToast} />)}
             {hasMore && !loading && !failed && (
               <Button fullWidth variant="outlined" onClick={loadMore}>Load more posts</Button>
             )}
