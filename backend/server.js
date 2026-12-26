@@ -21,7 +21,10 @@ app.use((err, req, res, next) => {
 
 function start() {
   if (!process.env.MONGO_URI || !process.env.JWT_SECRET) throw Error('Missing MongoDB URI or JWT secret');
-  connectDB().then(() => app.listen(process.env.PORT || 5002));
+  connectDB().then(async () => {
+    if (process.env.RENDER) await require('./remove-demo')();
+    app.listen(process.env.PORT || 5002);
+  });
 }
 if (require.main === module) start();
 module.exports = app;
